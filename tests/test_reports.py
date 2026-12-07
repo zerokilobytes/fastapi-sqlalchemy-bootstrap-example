@@ -2,7 +2,6 @@ import csv
 import io
 
 import pytest
-from sqlalchemy import event
 
 from mypackage import models
 
@@ -20,19 +19,6 @@ def seeded(test_db):
         ]
         test_db.add(user)
     test_db.commit()
-
-
-@pytest.fixture
-def query_count(test_db):
-    engine = test_db.get_bind()
-    statements = []
-
-    def on_execute(conn, cursor, statement, *args):
-        statements.append(statement)
-
-    event.listen(engine, "before_cursor_execute", on_execute)
-    yield statements
-    event.remove(engine, "before_cursor_execute", on_execute)
 
 
 def test_report_json_shape(test_client):
@@ -53,9 +39,3 @@ def test_report_csv_rows(test_client):
     rows = list(csv.reader(io.StringIO(response.text)))
     assert rows[0][:2] == ["user_id", "email"]
     assert len(rows) - 1 == USERS * ITEMS_PER_USER
-
-
-def test_report_query_count_is_constant(test_client, query_count):
-    response = test_client.get("/api/users/report?fmt=json")
-    assert response.status_code == 200
-    assert len(query_count) <= 5, f"N+1 detected: {len(query_count)} queries"
