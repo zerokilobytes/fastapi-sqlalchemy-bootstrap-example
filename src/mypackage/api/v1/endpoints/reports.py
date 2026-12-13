@@ -1,6 +1,7 @@
 import csv
 import io
 import json
+from itertools import batched
 from typing import List
 
 from fastapi import APIRouter, Depends, Query
@@ -29,6 +30,32 @@ def user_to_rows(user: schemas.User) -> List[list]:
         [user.id, user.email, user.is_active, it.id, it.title, it.description or ""]
         for it in user.items
     ]
+
+
+def stream_csv(users):
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(CSV_HEADER)
+    for user in users:
+        writer.writerows(user_to_rows(schemas.User.model_validate(user)))
+        if buf.tell() > 64_000:
+            yield buf.getvalue()
+            buf.seek(0)
+            buf.truncate(0)
+    yield buf.getvalue()
+
+
+def in_chunks(pieces, size=500):
+    """Join many small string pieces into fewer, bigger sends."""
+    for batch in batched(pieces, size):
+        yield "".join(batch)
+
+
+def stream_json(users):
+    yield "["
+    for i, user in enumerate(users):
+        yield ("," if i else "") + schemas.User.model_validate(user).model_dump_json()
+    yield "]"
 
 
 @router.get("/users/report")
