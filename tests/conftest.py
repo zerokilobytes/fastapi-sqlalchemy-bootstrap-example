@@ -1,6 +1,6 @@
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 from sqlalchemy.pool import StaticPool
 from sqlalchemy.orm import sessionmaker
 
@@ -48,3 +48,17 @@ def test_db():
 def test_client():
     with TestClient(app) as client:
         yield client
+
+
+@pytest.fixture
+def query_count(test_db):
+    """Collect every SQL statement that runs while a test uses this fixture."""
+    engine = test_db.get_bind()
+    statements = []
+
+    def on_execute(conn, cursor, statement, *args):
+        statements.append(statement)
+
+    event.listen(engine, "before_cursor_execute", on_execute)
+    yield statements
+    event.remove(engine, "before_cursor_execute", on_execute)
