@@ -52,7 +52,6 @@ def test_client():
 
 @pytest.fixture
 def query_count(test_db):
-    """Collect every SQL statement that runs while a test uses this fixture."""
     engine = test_db.get_bind()
     statements = []
 

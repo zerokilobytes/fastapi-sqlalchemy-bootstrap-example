@@ -46,7 +46,6 @@ def stream_csv(users):
 
 
 def in_chunks(pieces, size=500):
-    """Join many small string pieces into fewer, bigger sends."""
     for batch in batched(pieces, size):
         yield "".join(batch)
 
